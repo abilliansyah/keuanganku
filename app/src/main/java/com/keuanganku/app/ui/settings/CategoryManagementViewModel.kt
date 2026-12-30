@@ -8,17 +8,19 @@ import com.keuanganku.app.data.DeleteCategoryResult
 import com.keuanganku.app.data.FinanceRepository
 import com.keuanganku.app.data.TransactionType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CategoryManagementUiState(
     val selectedType: TransactionType = TransactionType.EXPENSE,
-    val categories: List<CategoryEntity> = emptyList(),
-    val feedbackMessage: String? = null
+    val categories: List<CategoryEntity> = emptyList()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -30,6 +32,9 @@ class CategoryManagementViewModel(
 
     private val _uiState = MutableStateFlow(CategoryManagementUiState())
     val uiState: StateFlow<CategoryManagementUiState> = _uiState.asStateFlow()
+
+    private val _feedbackEvents = Channel<String>(Channel.BUFFERED)
+    val feedbackEvents: Flow<String> = _feedbackEvents.receiveAsFlow()
 
     init {
         viewModelScope.launch {
@@ -53,9 +58,9 @@ class CategoryManagementViewModel(
         viewModelScope.launch {
             try {
                 repository.addCategory(name, type)
-                _uiState.update { it.copy(feedbackMessage = "Kategori \"${name.trim()}\" ditambahkan") }
+                _feedbackEvents.send("Kategori \"${name.trim()}\" ditambahkan")
             } catch (e: CategoryRuleException) {
-                _uiState.update { it.copy(feedbackMessage = e.message) }
+                _feedbackEvents.send(e.message ?: "Gagal menambahkan kategori")
             }
         }
     }
@@ -64,9 +69,9 @@ class CategoryManagementViewModel(
         viewModelScope.launch {
             try {
                 repository.renameCategory(id, newName)
-                _uiState.update { it.copy(feedbackMessage = "Kategori diperbarui") }
+                _feedbackEvents.send("Kategori diperbarui")
             } catch (e: CategoryRuleException) {
-                _uiState.update { it.copy(feedbackMessage = e.message) }
+                _feedbackEvents.send(e.message ?: "Gagal memperbarui kategori")
             }
         }
     }
@@ -78,14 +83,10 @@ class CategoryManagementViewModel(
                     DeleteCategoryResult.DELETED -> "Kategori dihapus"
                     DeleteCategoryResult.ARCHIVED -> "Kategori diarsipkan (riwayat transaksi lama tetap aman)"
                 }
-                _uiState.update { it.copy(feedbackMessage = message) }
+                _feedbackEvents.send(message)
             } catch (e: CategoryRuleException) {
-                _uiState.update { it.copy(feedbackMessage = e.message) }
+                _feedbackEvents.send(e.message ?: "Gagal menghapus kategori")
             }
         }
-    }
-
-    fun clearFeedback() {
-        _uiState.update { it.copy(feedbackMessage = null) }
     }
 }

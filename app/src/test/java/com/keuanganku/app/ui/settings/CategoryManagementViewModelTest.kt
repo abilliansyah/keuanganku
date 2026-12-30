@@ -47,23 +47,22 @@ class CategoryManagementViewModelTest {
     }
 
     @Test
-    fun categoryManagement_addsRenamesArchivesAndReportsLastActiveError() = runTest {
+    fun categoryManagement_addsRenamesArchivesAndEmitsOneShotFeedbackEvents() = runTest {
         val vm = CategoryManagementViewModel(repository)
         vm.uiState.first { it.categories.isNotEmpty() }
 
         vm.addCategory("Kopi")
-        val afterAdd = vm.uiState.first { it.categories.any { c -> c.name == "Kopi" } && it.feedbackMessage != null }
+        assertTrue(vm.feedbackEvents.first().contains("ditambahkan", ignoreCase = true))
+        val afterAdd = vm.uiState.first { it.categories.any { c -> c.name == "Kopi" } }
         val kopiId = afterAdd.categories.first { it.name == "Kopi" }.id
-        vm.clearFeedback()
 
         vm.renameCategory(kopiId, "Ngopi")
-        vm.uiState.first { it.categories.any { c -> c.id == kopiId && c.name == "Ngopi" } && it.feedbackMessage != null }
-        vm.clearFeedback()
+        assertTrue(vm.feedbackEvents.first().contains("diperbarui", ignoreCase = true))
+        vm.uiState.first { it.categories.any { c -> c.id == kopiId && c.name == "Ngopi" } }
 
         vm.deleteCategory(kopiId)
-        val afterDelete = vm.uiState.first { it.categories.none { c -> c.id == kopiId } && it.feedbackMessage != null }
-        assertTrue(afterDelete.feedbackMessage!!.contains("dihapus", ignoreCase = true))
-        vm.clearFeedback()
+        assertTrue(vm.feedbackEvents.first().contains("dihapus", ignoreCase = true))
+        vm.uiState.first { it.categories.none { c -> c.id == kopiId } }
 
         // Used category gets archived
         val makanId = vm.uiState.value.categories.first { it.name == "Makan" }.id
@@ -75,22 +74,20 @@ class CategoryManagementViewModelTest {
             dateEpochDay = LocalDate.of(2026, 12, 30).toEpochDay()
         )
         vm.deleteCategory(makanId)
-        val afterArchive = vm.uiState.first { it.categories.none { c -> c.id == makanId } && it.feedbackMessage != null }
-        assertTrue(afterArchive.feedbackMessage!!.contains("diarsipkan", ignoreCase = true))
-        vm.clearFeedback()
+        assertTrue(vm.feedbackEvents.first().contains("diarsipkan", ignoreCase = true))
+        vm.uiState.first { it.categories.none { c -> c.id == makanId } }
 
         // Delete down to 1 active category
         val remaining = vm.uiState.value.categories.drop(1)
         for (cat in remaining) {
             vm.deleteCategory(cat.id)
+            vm.feedbackEvents.first()
             vm.uiState.first { it.categories.none { c -> c.id == cat.id } }
-            vm.clearFeedback()
         }
 
         val lastCat = vm.uiState.value.categories.single()
         vm.deleteCategory(lastCat.id)
-        val errorState = vm.uiState.first { it.feedbackMessage != null }
-        assertEquals("Minimal harus ada 1 kategori aktif", errorState.feedbackMessage)
+        assertEquals("Minimal harus ada 1 kategori aktif", vm.feedbackEvents.first())
         assertFalse(vm.uiState.value.categories.isEmpty())
     }
 }

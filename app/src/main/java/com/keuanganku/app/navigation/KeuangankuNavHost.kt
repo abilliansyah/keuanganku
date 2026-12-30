@@ -1,5 +1,6 @@
 package com.keuanganku.app.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
@@ -12,6 +13,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -40,6 +42,7 @@ import com.keuanganku.app.ui.home.HomeViewModel
 import com.keuanganku.app.ui.settings.CategoryManagementScreen
 import com.keuanganku.app.ui.settings.CategoryManagementViewModel
 import com.keuanganku.app.ui.settings.SettingsScreen
+import com.keuanganku.app.ui.settings.SettingsViewModel
 import com.keuanganku.app.ui.summary.SummaryScreen
 import com.keuanganku.app.ui.summary.SummaryViewModel
 
@@ -95,7 +98,14 @@ fun KeuangankuNavHost(container: AppContainer) {
         },
         bottomBar = {
             if (showTopLevelChrome) {
-                androidx.compose.foundation.layout.Column {
+                val navItemColors = NavigationBarItemDefaults.colors(
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
@@ -112,6 +122,7 @@ fun KeuangankuNavHost(container: AppContainer) {
                                     restoreState = true
                                 }
                             },
+                            colors = navItemColors,
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.AccountBalanceWallet,
@@ -131,6 +142,7 @@ fun KeuangankuNavHost(container: AppContainer) {
                                     restoreState = true
                                 }
                             },
+                            colors = navItemColors,
                             icon = {
                                 Icon(
                                     imageVector = Icons.Rounded.DonutLarge,
@@ -193,6 +205,7 @@ fun KeuangankuNavHost(container: AppContainer) {
                 val uiState by vm.uiState.collectAsStateWithLifecycle()
                 TransactionFormScreen(
                     uiState = uiState,
+                    events = vm.events,
                     onTypeChange = vm::onTypeChange,
                     onAmountChange = vm::onAmountChange,
                     onCategorySelect = vm::onCategorySelect,
@@ -217,6 +230,7 @@ fun KeuangankuNavHost(container: AppContainer) {
                 val uiState by vm.uiState.collectAsStateWithLifecycle()
                 TransactionFormScreen(
                     uiState = uiState,
+                    events = vm.events,
                     onTypeChange = vm::onTypeChange,
                     onAmountChange = vm::onAmountChange,
                     onCategorySelect = vm::onCategorySelect,
@@ -229,8 +243,19 @@ fun KeuangankuNavHost(container: AppContainer) {
             }
 
             composable(Route.Settings.pattern) {
+                val vm: SettingsViewModel = viewModel(
+                    factory = simpleFactory {
+                        SettingsViewModel(container.backupManager)
+                    }
+                )
+                val uiState by vm.uiState.collectAsStateWithLifecycle()
                 SettingsScreen(
-                    backupManager = container.backupManager,
+                    uiState = uiState,
+                    feedbackEvents = vm.feedbackEvents,
+                    onExport = vm::exportBackup,
+                    onPrepareImport = vm::prepareImport,
+                    onConfirmRestore = vm::confirmRestore,
+                    onDismissRestore = vm::dismissRestoreDialog,
                     onOpenCategories = { navController.navigate(Route.Categories.pattern) },
                     onNavigateBack = { navController.popBackStack() }
                 )
@@ -245,11 +270,11 @@ fun KeuangankuNavHost(container: AppContainer) {
                 val uiState by vm.uiState.collectAsStateWithLifecycle()
                 CategoryManagementScreen(
                     uiState = uiState,
+                    feedbackEvents = vm.feedbackEvents,
                     onSelectType = vm::selectType,
                     onAddCategory = vm::addCategory,
                     onRenameCategory = vm::renameCategory,
                     onDeleteCategory = vm::deleteCategory,
-                    onClearFeedback = vm::clearFeedback,
                     onNavigateBack = { navController.popBackStack() }
                 )
             }

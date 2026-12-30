@@ -80,4 +80,11 @@ class KeuangankuAppFlowTest {
         composeRule.onNodeWithText("Makan").assertIsDisplayed()
         composeRule.onAllNodesWithText("Rp 35.000").onFirst().assertIsDisplayed()
     }
+
+    @Test
+    fun manifest_disablesCloudAutoBackup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val allowBackup = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP) != 0
+        org.junit.Assert.assertFalse("Offline finance app must disable Android Auto Backup", allowBackup)
+    }
 }

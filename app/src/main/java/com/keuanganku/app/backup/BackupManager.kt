@@ -1,6 +1,7 @@
 package com.keuanganku.app.backup
 
 import com.keuanganku.app.data.FinanceRepository
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
@@ -16,7 +17,8 @@ class BackupManager(private val repository: FinanceRepository) {
     }
 
     fun parseAndValidateFromStream(inputStream: InputStream): ValidatedBackup {
-        val json = inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+        val bytes = readBounded(inputStream, MAX_BACKUP_BYTES)
+        val json = String(bytes, StandardCharsets.UTF_8)
         return BackupCodec.decodeAndValidate(json)
     }
 
@@ -25,5 +27,27 @@ class BackupManager(private val repository: FinanceRepository) {
             categories = backup.categories,
             transactions = backup.transactions
         )
+    }
+
+    private fun readBounded(inputStream: InputStream, maxBytes: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        inputStream.use { stream ->
+            while (true) {
+                val read = stream.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) {
+                    throw BackupValidationException("Ukuran file backup terlalu besar (maksimal 10 MB)")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toByteArray()
+    }
+
+    companion object {
+        const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
     }
 }

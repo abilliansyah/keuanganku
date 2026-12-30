@@ -98,13 +98,17 @@ object BackupCodec {
             throw BackupValidationException("File backup harus memiliki minimal 1 kategori aktif untuk Pengeluaran dan Pemasukan")
         }
 
+        val maxAmount = 999_999_999_999_999L
         val seenTxIds = HashSet<Long>(payload.transactions.size)
         val transactions = payload.transactions.map { raw ->
             if (raw.id <= 0L || !seenTxIds.add(raw.id)) {
                 throw BackupValidationException("Terdapat ID transaksi tidak valid atau duplikat di file backup")
             }
-            if (raw.amount <= 0L) {
+            if (raw.amount <= 0L || raw.amount > maxAmount) {
                 throw BackupValidationException("Terdapat transaksi dengan nominal tidak valid di file backup")
+            }
+            if (runCatching { LocalDate.ofEpochDay(raw.dateEpochDay) }.isFailure) {
+                throw BackupValidationException("Terdapat transaksi dengan tanggal tidak valid di file backup")
             }
             val type = parseType(raw.type)
             val category = categoryById[raw.categoryId]

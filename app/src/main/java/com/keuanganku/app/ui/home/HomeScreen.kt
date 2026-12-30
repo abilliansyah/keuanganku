@@ -31,7 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +43,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.keuanganku.app.data.TransactionType
 import com.keuanganku.app.data.TransactionWithCategory
 import com.keuanganku.app.formatting.IndonesianDateFormatter
@@ -59,7 +64,10 @@ fun HomeScreen(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val todayEpochDay = remember { LocalDate.now().toEpochDay() }
+    var todayEpochDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        todayEpochDay = LocalDate.now().toEpochDay()
+    }
 
     Box(
         modifier = modifier

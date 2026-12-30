@@ -28,7 +28,7 @@ data class BackupTransaction(
 
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val schemaVersion: Int,
     val exportedAtMillis: Long,
     val categories: List<BackupCategory>,
     val transactions: List<BackupTransaction>

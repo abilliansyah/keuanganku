@@ -155,4 +155,36 @@ class BackupCodecAndManagerTest {
         val home = repository.observeHomeSnapshot(YearMonth.of(2026, 12)).first()
         assertEquals(2_500_000L, home.totalBalance)
     }
+
+    @Test
+    fun decodeAndValidate_rejectsMissingSchemaVersionOutOfBoundsDateAndExcessiveAmount() {
+        val cases = listOf(
+            // Missing schemaVersion
+            """{"exportedAtMillis":1,"categories":[{"id":1,"name":"Makan","type":"EXPENSE","isArchived":false,"sortOrder":0},{"id":2,"name":"Gaji","type":"INCOME","isArchived":false,"sortOrder":0}],"transactions":[]}""",
+            // Out-of-bounds dateEpochDay that would crash LocalDate.ofEpochDay
+            """{"schemaVersion":1,"exportedAtMillis":1,"categories":[{"id":1,"name":"Makan","type":"EXPENSE","isArchived":false,"sortOrder":0},{"id":2,"name":"Gaji","type":"INCOME","isArchived":false,"sortOrder":0}],"transactions":[{"id":1,"type":"EXPENSE","amount":10000,"categoryId":1,"note":"","dateEpochDay":99999999999999,"createdAtMillis":1}]}""",
+            // Excessive amount > 15 digits
+            """{"schemaVersion":1,"exportedAtMillis":1,"categories":[{"id":1,"name":"Makan","type":"EXPENSE","isArchived":false,"sortOrder":0},{"id":2,"name":"Gaji","type":"INCOME","isArchived":false,"sortOrder":0}],"transactions":[{"id":1,"type":"EXPENSE","amount":1000000000000000,"categoryId":1,"note":"","dateEpochDay":20000,"createdAtMillis":1}]}"""
+        )
+
+        for (sample in cases) {
+            try {
+                BackupCodec.decodeAndValidate(sample)
+                fail("Expected BackupValidationException for payload: $sample")
+            } catch (e: BackupValidationException) {
+                assertTrue(e.message?.isNotBlank() == true)
+            }
+        }
+    }
+
+    @Test
+    fun parseAndValidateFromStream_rejectsOversizedBackupFile() {
+        val oversized = ByteArray(10 * 1024 * 1024 + 64) { 'a'.code.toByte() }
+        try {
+            backupManager.parseAndValidateFromStream(ByteArrayInputStream(oversized))
+            fail("Expected BackupValidationException for oversized stream")
+        } catch (e: BackupValidationException) {
+            assertTrue(e.message?.contains("besar", ignoreCase = true) == true)
+        }
+    }
 }

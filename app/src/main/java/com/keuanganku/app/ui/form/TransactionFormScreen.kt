@@ -69,11 +69,14 @@ import com.keuanganku.app.ui.theme.TabularNumericFeature
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TransactionFormScreen(
     uiState: TransactionFormUiState,
+    events: Flow<TransactionFormEvent> = emptyFlow(),
     onTypeChange: (TransactionType) -> Unit,
     onAmountChange: (String) -> Unit,
     onCategorySelect: (Long) -> Unit,
@@ -89,9 +92,11 @@ fun TransactionFormScreen(
     val rupiahTransformation = remember { RupiahVisualTransformation() }
     val semantic = KeuangankuColors
 
-    LaunchedEffect(uiState.isCompleted) {
-        if (uiState.isCompleted) {
-            onNavigateBack()
+    LaunchedEffect(events) {
+        events.collect { event ->
+            when (event) {
+                TransactionFormEvent.NavigateBack -> onNavigateBack()
+            }
         }
     }
 
@@ -150,12 +155,20 @@ fun TransactionFormScreen(
                     selected = uiState.type == TransactionType.EXPENSE,
                     onClick = { onTypeChange(TransactionType.EXPENSE) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.expenseContainer,
+                        activeContentColor = semantic.expense
+                    ),
                     label = { Text("Pengeluaran") }
                 )
                 SegmentedButton(
                     selected = uiState.type == TransactionType.INCOME,
                     onClick = { onTypeChange(TransactionType.INCOME) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.incomeContainer,
+                        activeContentColor = semantic.income
+                    ),
                     label = { Text("Pemasukan") }
                 )
             }

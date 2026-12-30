@@ -9,12 +9,19 @@ import com.keuanganku.app.data.TransactionType
 import com.keuanganku.app.formatting.RupiahFormatter
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+sealed interface TransactionFormEvent {
+    data object NavigateBack : TransactionFormEvent
+}
 
 data class TransactionFormUiState(
     val editingId: Long? = null,
@@ -53,28 +60,34 @@ class TransactionFormViewModel(
     )
     val uiState: StateFlow<TransactionFormUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<TransactionFormEvent>(Channel.BUFFERED)
+    val events: Flow<TransactionFormEvent> = _events.receiveAsFlow()
+
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
             if (editingTransactionId != null) {
                 val tx = repository.getTransactionById(editingTransactionId)
-                if (tx != null) {
-                    val cat = repository.getCategoryById(tx.categoryId)
-                    if (cat != null && cat.isArchived) {
-                        preservedArchivedCategory = cat
-                    }
-                    _uiState.update {
-                        it.copy(
-                            editingId = tx.id,
-                            type = tx.type,
-                            amountDigits = tx.amount.toString(),
-                            selectedCategoryId = tx.categoryId,
-                            note = tx.note,
-                            dateEpochDay = tx.dateEpochDay
-                        )
-                    }
-                    selectedTypeFlow.value = tx.type
+                if (tx == null) {
+                    _uiState.update { it.copy(editingId = null, errorMessage = "Catatan tidak ditemukan") }
+                    _events.send(TransactionFormEvent.NavigateBack)
+                    return@launch
                 }
+                val cat = repository.getCategoryById(tx.categoryId)
+                if (cat != null && cat.isArchived) {
+                    preservedArchivedCategory = cat
+                }
+                _uiState.update {
+                    it.copy(
+                        editingId = tx.id,
+                        type = tx.type,
+                        amountDigits = tx.amount.toString(),
+                        selectedCategoryId = tx.categoryId,
+                        note = tx.note,
+                        dateEpochDay = tx.dateEpochDay
+                    )
+                }
+                selectedTypeFlow.value = tx.type
             }
 
             selectedTypeFlow
@@ -105,6 +118,7 @@ class TransactionFormViewModel(
         _uiState.update {
             it.copy(
                 type = type,
+                categories = emptyList(),
                 selectedCategoryId = null,
                 errorMessage = null
             )
@@ -147,6 +161,7 @@ class TransactionFormViewModel(
                     dateEpochDay = state.dateEpochDay
                 )
                 _uiState.update { it.copy(isSaving = false, isCompleted = true) }
+                _events.send(TransactionFormEvent.NavigateBack)
             } catch (e: InvalidTransactionException) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = e.message) }
             } catch (e: Exception) {
@@ -163,6 +178,7 @@ class TransactionFormViewModel(
             try {
                 repository.deleteTransaction(id)
                 _uiState.update { it.copy(isSaving = false, isCompleted = true) }
+                _events.send(TransactionFormEvent.NavigateBack)
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, errorMessage = "Gagal menghapus catatan") }
             }

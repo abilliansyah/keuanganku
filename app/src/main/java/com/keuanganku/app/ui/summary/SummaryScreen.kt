@@ -90,12 +90,20 @@ fun SummaryScreen(
                     selected = uiState.breakdownType == TransactionType.EXPENSE,
                     onClick = { onBreakdownTypeChange(TransactionType.EXPENSE) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.expenseContainer,
+                        activeContentColor = semantic.expense
+                    ),
                     label = { Text("Pengeluaran") }
                 )
                 SegmentedButton(
                     selected = uiState.breakdownType == TransactionType.INCOME,
                     onClick = { onBreakdownTypeChange(TransactionType.INCOME) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.incomeContainer,
+                        activeContentColor = semantic.income
+                    ),
                     label = { Text("Pemasukan") }
                 )
             }

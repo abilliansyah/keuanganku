@@ -120,7 +120,21 @@ class TransactionFormViewModelTest {
         val vmDelete = TransactionFormViewModel(repository, editingTransactionId = txId, todayEpochDay = today)
         vmDelete.uiState.first { it.editingId == txId }
         vmDelete.delete()
-        vmDelete.uiState.first { it.isCompleted }
+        assertEquals(TransactionFormEvent.NavigateBack, vmDelete.events.first())
         assertNull(repository.getTransactionById(txId))
+    }
+
+    @Test
+    fun onTypeChange_clearsStaleCategoriesImmediatelyAndMissingEditNavigatesBack() = runTest {
+        val vm = TransactionFormViewModel(repository, editingTransactionId = null, todayEpochDay = today)
+        val ready = vm.uiState.first { it.categories.isNotEmpty() }
+        assertTrue(ready.categories.all { it.type == TransactionType.EXPENSE })
+
+        vm.onTypeChange(TransactionType.INCOME)
+        // Must never contain EXPENSE categories after switching to INCOME
+        assertTrue(vm.uiState.value.categories.all { it.type == TransactionType.INCOME })
+
+        val missingVm = TransactionFormViewModel(repository, editingTransactionId = 99999L, todayEpochDay = today)
+        assertEquals(TransactionFormEvent.NavigateBack, missingVm.events.first())
     }
 }

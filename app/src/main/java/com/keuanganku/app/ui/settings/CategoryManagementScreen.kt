@@ -56,16 +56,18 @@ import com.keuanganku.app.data.CategoryEntity
 import com.keuanganku.app.data.TransactionType
 import com.keuanganku.app.ui.components.CategoryIcons
 import com.keuanganku.app.ui.theme.KeuangankuColors
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryManagementScreen(
     uiState: CategoryManagementUiState,
+    feedbackEvents: Flow<String> = emptyFlow(),
     onSelectType: (TransactionType) -> Unit,
     onAddCategory: (String) -> Unit,
     onRenameCategory: (Long, String) -> Unit,
     onDeleteCategory: (Long) -> Unit,
-    onClearFeedback: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -74,11 +76,9 @@ fun CategoryManagementScreen(
     var deletingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     val semantic = KeuangankuColors
 
-    LaunchedEffect(uiState.feedbackMessage) {
-        val message = uiState.feedbackMessage
-        if (message != null) {
+    LaunchedEffect(feedbackEvents) {
+        feedbackEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
-            onClearFeedback()
         }
     }
 
@@ -127,12 +127,20 @@ fun CategoryManagementScreen(
                     selected = uiState.selectedType == TransactionType.EXPENSE,
                     onClick = { onSelectType(TransactionType.EXPENSE) },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.expenseContainer,
+                        activeContentColor = semantic.expense
+                    ),
                     label = { Text("Pengeluaran") }
                 )
                 SegmentedButton(
                     selected = uiState.selectedType == TransactionType.INCOME,
                     onClick = { onSelectType(TransactionType.INCOME) },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = semantic.incomeContainer,
+                        activeContentColor = semantic.income
+                    ),
                     label = { Text("Pemasukan") }
                 )
             }

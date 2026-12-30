@@ -37,11 +37,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,44 +47,41 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.keuanganku.app.backup.BackupCodec
-import com.keuanganku.app.backup.BackupManager
-import com.keuanganku.app.backup.BackupValidationException
-import com.keuanganku.app.backup.ValidatedBackup
 import com.keuanganku.app.ui.theme.KeuangankuColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    backupManager: BackupManager,
+    uiState: SettingsUiState,
+    feedbackEvents: Flow<String> = emptyFlow(),
+    onExport: (() -> OutputStream?) -> Unit,
+    onPrepareImport: (() -> InputStream?) -> Unit,
+    onConfirmRestore: () -> Unit,
+    onDismissRestore: () -> Unit,
     onOpenCategories: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    var pendingRestore by remember { mutableStateOf<ValidatedBackup?>(null) }
     val semantic = KeuangankuColors
+
+    LaunchedEffect(feedbackEvents) {
+        feedbackEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val stream = context.contentResolver.openOutputStream(uri)
-                        ?: error("Tidak bisa membuka lokasi file tujuan")
-                    stream.use { backupManager.exportToStream(it) }
-                }
-            }
-            if (result.isSuccess) {
-                snackbarHostState.showSnackbar("Backup berhasil disimpan")
-            } else {
-                snackbarHostState.showSnackbar("Gagal menyimpan backup: ${result.exceptionOrNull()?.message ?: "error"}")
-            }
+        onExport {
+            context.contentResolver.openOutputStream(uri, "wt")
+                ?: context.contentResolver.openOutputStream(uri)
         }
     }
 
@@ -95,23 +89,8 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val stream = context.contentResolver.openInputStream(uri)
-                        ?: error("Tidak bisa membaca file backup")
-                    stream.use { backupManager.parseAndValidateFromStream(it) }
-                }
-            }
-            result.onSuccess { validated ->
-                pendingRestore = validated
-            }.onFailure { err ->
-                val message = when (err) {
-                    is BackupValidationException -> err.message ?: "File backup tidak valid"
-                    else -> "Gagal membaca file backup"
-                }
-                snackbarHostState.showSnackbar(message)
-            }
+        onPrepareImport {
+            context.contentResolver.openInputStream(uri)
         }
     }
 
@@ -179,9 +158,9 @@ fun SettingsScreen(
         }
     }
 
-    pendingRestore?.let { validated ->
+    uiState.pendingRestore?.let { validated ->
         AlertDialog(
-            onDismissRequest = { pendingRestore = null },
+            onDismissRequest = onDismissRestore,
             title = { Text("Pulihkan dari Backup?") },
             text = {
                 Text(
@@ -190,26 +169,12 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingRestore = null
-                        scope.launch {
-                            val restoreResult = withContext(Dispatchers.IO) {
-                                runCatching { backupManager.restoreValidated(validated) }
-                            }
-                            if (restoreResult.isSuccess) {
-                                snackbarHostState.showSnackbar("Data berhasil dipulihkan dari backup")
-                            } else {
-                                snackbarHostState.showSnackbar("Gagal memulihkan data")
-                            }
-                        }
-                    }
-                ) {
+                TextButton(onClick = onConfirmRestore) {
                     Text("Ganti Data", color = semantic.expense)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) {
+                TextButton(onClick = onDismissRestore) {
                     Text("Batal")
                 }
             }
