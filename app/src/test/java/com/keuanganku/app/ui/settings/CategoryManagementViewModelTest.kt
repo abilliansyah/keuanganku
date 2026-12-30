@@ -52,11 +52,13 @@ class CategoryManagementViewModelTest {
         vm.uiState.first { it.categories.isNotEmpty() }
 
         vm.addCategory("Kopi")
-        val afterAdd = vm.uiState.first { it.categories.any { c -> c.name == "Kopi" } }
+        val afterAdd = vm.uiState.first { it.categories.any { c -> c.name == "Kopi" } && it.feedbackMessage != null }
         val kopiId = afterAdd.categories.first { it.name == "Kopi" }.id
+        vm.clearFeedback()
 
         vm.renameCategory(kopiId, "Ngopi")
-        vm.uiState.first { it.categories.any { c -> c.id == kopiId && c.name == "Ngopi" } }
+        vm.uiState.first { it.categories.any { c -> c.id == kopiId && c.name == "Ngopi" } && it.feedbackMessage != null }
+        vm.clearFeedback()
 
         vm.deleteCategory(kopiId)
         val afterDelete = vm.uiState.first { it.categories.none { c -> c.id == kopiId } && it.feedbackMessage != null }
